@@ -1,0 +1,9 @@
+[Unit]
+Description=F-S backup retention (daily/weekly/monthly)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=/etc/fsb/ops.env
+Environment=FSB_RETENTION_APPLY=YES
+ExecStart=/usr/bin/env bash @APP_DIR@/scripts/ops/backup-retention.sh

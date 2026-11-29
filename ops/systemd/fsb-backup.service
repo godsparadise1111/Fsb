@@ -1,0 +1,12 @@
+[Unit]
+Description=F-S online encrypted backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=/etc/fsb/ops.env
+ExecStart=/usr/bin/env bash @APP_DIR@/scripts/ops/backup-scheduled.sh
+Nice=10
+IOSchedulingClass=idle
