@@ -11,6 +11,7 @@ import { User } from '../identity/entities/user.entity';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service';
 import { TenantAuditService } from './tenant-audit.service';
 import { assertTenantUserCapacity } from './tenant-commercial-limits';
+import { passwordPolicyViolation } from '../auth/auth-security';
 
 @Injectable()
 export class TenantInvitationService {
@@ -136,6 +137,9 @@ export class TenantInvitationService {
       if (existingEmail) throw new ConflictException('An account already exists for this email; sign in and accept the invitation instead');
       if (await userRepository.exist({ where: { username: dto.username } })) throw new ConflictException('Username already exists');
 
+      // The person chooses this password themselves: apply the password policy (and bcrypt's 72-byte limit).
+      const violation = passwordPolicyViolation(dto.password, { username: dto.username, email: invitation.email });
+      if (violation) throw new BadRequestException(violation);
       const passwordHash = await bcrypt.hash(dto.password, 12);
       const user = await userRepository.save(userRepository.create({
         firstName: dto.firstName.trim(), lastName: dto.lastName.trim(),
