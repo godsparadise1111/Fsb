@@ -47,7 +47,10 @@ async function bootstrap() {
     // Coarse flood guards. Per-account lockout of failed sign-ins is enforced separately in the database.
     const general = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_RATE_LIMIT_PER_MINUTE, 600) });
     const authentication = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_AUTH_RATE_LIMIT_PER_MINUTE, 120) });
+    // Anonymous public-form traffic is limited per IP, independently of the general limiter.
+    const publicForms = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_PUBLIC_RATE_LIMIT_PER_MINUTE, 30) });
     app.use(rateLimitMiddleware(authentication, ipKey, path => path.startsWith('/api/auth/')));
+    app.use(rateLimitMiddleware(publicForms, ipKey, path => path.startsWith('/api/public/')));
     app.use(rateLimitMiddleware(general, callerKey));
   }
 
