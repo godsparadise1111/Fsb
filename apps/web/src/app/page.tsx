@@ -1,7 +1,8 @@
 const modules = [
   { title: 'ساختار سازمانی', description: 'چارت، واحدهای تودرتو، سمت‌ها و جانشینی', status: 'هسته سازمانی', href: '/organization-structure', icon: '⌘' },
-  { title: 'کاربران و دسترسی', description: 'مدیریت کاربران، عضویت‌ها، نقش‌ها و مجوزهای دقیق', status: 'کنترل دسترسی', icon: '♙' },
+  { title: 'کاربران و دسترسی', description: 'مدیریت کاربران، عضویت‌ها، دعوت‌ها، نقش‌ها و سمت‌ها', status: 'کنترل دسترسی', href: '/users', icon: '♙' },
   { title: 'فرم‌ساز', description: 'طراحی فرم، قوانین شرطی، نسخه‌بندی و اتصال به فرایند', status: 'طراحی و انتشار', href: '/form-design', icon: '▤' },
+  { title: 'لینک‌های عمومی فرم', description: 'باز کردن فرم منتشرشده برای افراد بدون حساب، با بازه زمانی و سقف پاسخ', status: 'فرم عمومی', href: '/form-public-links', icon: '↗' },
   { title: 'طراحی فرایند', description: 'تعریف مراحل، مسیرها، ارجاع و قواعد اجرای فرایند', status: 'موتور فرایند', href: '/process-design', icon: '◇' },
   { title: 'کارتابل گردش کار', description: 'اقدام، تأیید، رد و بازگشت مستند به مراحل قبلی', status: 'کارتابل عملیاتی', href: '/tasks', icon: '☷' },
   { title: 'داشبورد مدیریتی مشتری', description: 'شاخص‌های کلان، وظایف، فرایندها و هشدارهای سازمان', status: 'نمای مدیریتی', href: '/dashboard', icon: '▦' },
