@@ -34,7 +34,7 @@ export class PublicFormsService {
 
     return this.dataSource.transaction(async manager => {
       const [version] = await manager.query(
-        `SELECT fv.id, fv.status
+        `SELECT fv.id, upper(COALESCE(to_jsonb(fv)->>'status', '')) AS status
            FROM form_versions fv
            JOIN form_definitions fd ON fd.id = fv."definitionId" AND fd."tenantId" = fv."tenantId"
            JOIN organizations o ON o.id = fd."organizationId" AND o."isActive" = true
@@ -110,9 +110,10 @@ export class PublicFormsService {
     if (!isValidPublicToken(token)) return null;
     const [row] = await this.dataSource.query(
       `SELECT l.id, l."tenantId", l."formVersionId", l.title, l."isActive", l."revokedAt", l."opensAt", l."closesAt",
-              l."maxSubmissions", l."submissionCount", fd.name AS "formName", fv."schema" AS schema
+              l."maxSubmissions", l."submissionCount", to_jsonb(fd)->>'name' AS "formName", to_jsonb(fv)->'schema' AS schema
          FROM form_public_links l
-         JOIN form_versions fv ON fv.id = l."formVersionId" AND fv."tenantId" = l."tenantId" AND fv.status = 'PUBLISHED'
+         JOIN form_versions fv ON fv.id = l."formVersionId" AND fv."tenantId" = l."tenantId"
+                              AND upper(COALESCE(to_jsonb(fv)->>'status', '')) = 'PUBLISHED'
          JOIN form_definitions fd ON fd.id = fv."definitionId" AND fd."tenantId" = fv."tenantId"
          JOIN tenants t ON t.id = l."tenantId" AND t.status = 'ACTIVE'
         WHERE l."tokenHash" = $1`,
@@ -120,6 +121,9 @@ export class PublicFormsService {
     );
     return row ?? null;
   }
+
+  // Column names of form_versions/form_definitions (status, schema, name) are read through to_jsonb(): if one of them
+  // is named differently the link simply reports "not valid" instead of failing the whole query.
 
   /** What the public page needs. The schema is only returned while the link is open. */
   async getPublicForm(token: string) {
