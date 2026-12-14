@@ -30,12 +30,43 @@ export function identityFingerprint(identity: string): string {
 export function sanitizeMetadata(metadata: Record<string, unknown> | undefined): Record<string, unknown> | null {
   if (!metadata) return null;
   const blocked = /pass|token|secret|authorization|cookie|key/i;
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(metadata).slice(0, 20)) {
-    if (blocked.test(key)) continue;
-    clean[key] = typeof value === 'string' ? value.slice(0, 200) : value;
-  }
-  return Object.keys(clean).length ? clean : null;
+  let remainingBytes = 3500;
+  let visited = 0;
+  const cleanValue = (value: unknown, depth: number): unknown => {
+    if (depth > 4 || visited++ >= 100 || remainingBytes <= 0) return undefined;
+    if (value === null || typeof value === 'boolean') return value;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value === 'string') {
+      const result = value.slice(0, 200);
+      remainingBytes -= Buffer.byteLength(result, 'utf8');
+      return result;
+    }
+    if (Array.isArray(value)) {
+      const result: unknown[] = [];
+      for (const item of value.slice(0, 20)) {
+        const cleaned = cleanValue(item, depth + 1);
+        if (cleaned !== undefined) result.push(cleaned);
+      }
+      return result;
+    }
+    if (typeof value === 'object') {
+      const result: Record<string, unknown> = {};
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>).slice(0, 20)) {
+        if (blocked.test(key)) continue;
+        const safeKey = key.slice(0, 80);
+        remainingBytes -= Buffer.byteLength(safeKey, 'utf8');
+        if (remainingBytes <= 0) break;
+        const cleaned = cleanValue(nested, depth + 1);
+        if (cleaned !== undefined) result[safeKey] = cleaned;
+      }
+      return result;
+    }
+    return undefined;
+  };
+  const clean = cleanValue(metadata, 0);
+  return clean && typeof clean === 'object' && !Array.isArray(clean) && Object.keys(clean).length
+    ? clean as Record<string, unknown>
+    : null;
 }
 
 /**
@@ -45,9 +76,10 @@ export function sanitizeMetadata(metadata: Record<string, unknown> | undefined):
 export async function recordSecurityEvent(db: Queryable, input: SecurityEventInput): Promise<void> {
   try {
     const identityHash = input.identity ? identityFingerprint(input.identity) : null;
+    const safeMetadata = sanitizeMetadata(input.metadata);
     const params = [
       input.type, input.userId ?? null, identityHash, (input.ip ?? '').slice(0, 64) || null,
-      (input.userAgent ?? '').slice(0, 255) || null, sanitizeMetadata(input.metadata) ? JSON.stringify(sanitizeMetadata(input.metadata)) : null,
+      (input.userAgent ?? '').slice(0, 255) || null, safeMetadata ? JSON.stringify(safeMetadata) : null,
     ];
     if (input.dedupeMinutes && input.dedupeMinutes > 0) {
       await db.query(
