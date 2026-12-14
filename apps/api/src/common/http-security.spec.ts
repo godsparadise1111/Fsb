@@ -24,7 +24,9 @@ test('callers with tokens get their own bucket, anonymous callers share the IP b
   const a = callerKey({ ip: '10.0.0.1', headers: { authorization: 'Bearer aaaaaaaaaaaaaaaaaaaaaaaa' } });
   const b = callerKey({ ip: '10.0.0.1', headers: { authorization: 'Bearer bbbbbbbbbbbbbbbbbbbbbbbb' } });
   assert.notEqual(a, b);
-  assert.equal(callerKey({ ip: '10.0.0.1', headers: {} }), 'ip:10.0.0.1');
+  const anonymous = callerKey({ ip: '10.0.0.1', headers: {} });
+  assert.match(anonymous, /^ip:[a-f0-9]{32}$/);
+  assert.equal(anonymous, callerKey({ ip: '10.0.0.1', headers: {} }));
   assert.match(callerKey({ ip: '10.0.0.1', headers: { 'x-fsb-api-key': 'fsb_live_123456789' } }), /^k:/);
 });
 
