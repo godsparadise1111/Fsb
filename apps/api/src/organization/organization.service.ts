@@ -210,6 +210,38 @@ export class OrganizationService {
     return this.mutateWithAudit(tenantId, actorUserId, 'organization.position.deactivated', 'POSITION', position.id, {}, manager => manager.save(Position, position));
   }
 
+  async listAssignmentOptions(organizationId: string, tenantId?: string | null) {
+    if (!tenantId) throw new ForbiddenException('An active tenant context is required');
+    const organization = await this.organizations.createQueryBuilder('organization').innerJoin('organization.tenant', 'tenant')
+      .where('organization.id = :organizationId AND organization.tenantId = :tenantId AND organization.isActive = true AND tenant.status = :active', { organizationId, tenantId, active: 'ACTIVE' }).getOne();
+    if (!organization) throw new NotFoundException('Organization not found');
+    const [users, positions, units] = await Promise.all([
+      this.organizations.manager.query(
+        `SELECT DISTINCT u.id, u.username, u."firstName", u."lastName", concat_ws(' ', u."firstName", u."lastName") AS name
+           FROM users u
+           JOIN tenant_memberships tm ON tm."userId"=u.id AND tm."tenantId"=$2 AND tm."isActive"=true
+           JOIN user_positions up ON up."userId"=u.id AND up."isActive"=true AND up."validFrom"<=now() AND (up."validUntil" IS NULL OR up."validUntil">=now())
+           JOIN positions p ON p.id=up."positionId" AND p."isActive"=true
+           JOIN organization_units ou ON ou.id=p."organizationUnitId" AND ou."organizationId"=$1 AND ou."isActive"=true
+          WHERE u."isActive"=true ORDER BY u."lastName",u."firstName",u.username`,
+        [organizationId, tenantId],
+      ),
+      this.organizations.manager.query(
+        `SELECT p.id, p.title, p.code, ou.id AS "unitId", ou.name AS "unitName"
+           FROM positions p JOIN organization_units ou ON ou.id=p."organizationUnitId"
+          WHERE ou."organizationId"=$1 AND ou."isActive"=true AND p."isActive"=true
+          ORDER BY ou.name,p.title`,
+        [organizationId],
+      ),
+      this.organizations.manager.query(
+        `SELECT id, name, code FROM organization_units
+          WHERE "organizationId"=$1 AND "isActive"=true ORDER BY name`,
+        [organizationId],
+      ),
+    ]);
+    return { users, positions, units };
+  }
+
   async listPositions(unitId: string, tenantId?: string | null) {
     if (!tenantId) throw new ForbiddenException('An active tenant context is required');
     const unit = await this.units.createQueryBuilder('unit').innerJoin('unit.organization', 'organization').innerJoin('organization.tenant', 'tenant')

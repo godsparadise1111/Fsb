@@ -1,7 +1,8 @@
 const modules = [
   { title: 'ساختار سازمانی', description: 'چارت، واحدهای تودرتو، سمت‌ها و جانشینی', status: 'هسته سازمانی', href: '/organization-structure', icon: '⌘' },
-  { title: 'کاربران و دسترسی', description: 'مدیریت کاربران، عضویت‌ها، نقش‌ها و مجوزهای دقیق', status: 'کنترل دسترسی', icon: '♙' },
+  { title: 'کاربران و دسترسی', description: 'مدیریت کاربران، عضویت‌ها، دعوت‌ها، نقش‌ها و سمت‌ها', status: 'کنترل دسترسی', href: '/users', icon: '♙' },
   { title: 'فرم‌ساز', description: 'طراحی فرم، قوانین شرطی، نسخه‌بندی و اتصال به فرایند', status: 'طراحی و انتشار', href: '/form-design', icon: '▤' },
+  { title: 'لینک‌های عمومی فرم', description: 'باز کردن فرم منتشرشده برای افراد بدون حساب، با بازه زمانی و سقف پاسخ', status: 'فرم عمومی', href: '/form-public-links', icon: '↗' },
   { title: 'طراحی فرایند', description: 'تعریف مراحل، مسیرها، ارجاع و قواعد اجرای فرایند', status: 'موتور فرایند', href: '/process-design', icon: '◇' },
   { title: 'کارتابل گردش کار', description: 'اقدام، تأیید، رد و بازگشت مستند به مراحل قبلی', status: 'کارتابل عملیاتی', href: '/tasks', icon: '☷' },
   { title: 'داشبورد مدیریتی مشتری', description: 'شاخص‌های کلان، وظایف، فرایندها و هشدارهای سازمان', status: 'نمای مدیریتی', href: '/dashboard', icon: '▦' },
@@ -36,6 +37,8 @@ export default function Home() {
           <a href="#modules">ماژول‌ها</a>
           <a href="#capabilities">قابلیت‌ها</a>
           <a href="/reports">گزارش‌ها</a>
+          <a href="/login">ورود</a>
+          <a href="/account/security">امنیت حساب</a>
         </nav>
         <span className="fsb-home-status"><i /> محیط توسعه</span>
       </header>
@@ -47,7 +50,7 @@ export default function Home() {
           <p>از ساختار سازمانی و فرم‌های اطلاعاتی تا طراحی گردش‌کار، ارجاع وظایف و تحلیل عملکرد؛ همه در یک بستر یکپارچه، امن و قابل توسعه.</p>
           <div className="fsb-hero-actions">
             <a href="#modules" className="fsb-primary-cta">ورود به ماژول‌ها <span>←</span></a>
-            <a href="http://localhost:3001/api/health" target="_blank" rel="noreferrer" className="fsb-secondary-cta"><span className="fsb-api-dot" /> بررسی وضعیت API</a>
+            <a href={`${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').replace(/\/$/, '')}/health`} target="_blank" rel="noreferrer" className="fsb-secondary-cta"><span className="fsb-api-dot" /> بررسی وضعیت API</a>
           </div>
           <div className="fsb-hero-proof"><span>✓</span> طراحی‌شده برای عملیات واقعی سازمانی <b>·</b> معماری چندمشتری</div>
         </div>

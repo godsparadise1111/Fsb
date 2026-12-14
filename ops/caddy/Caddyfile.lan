@@ -1,0 +1,23 @@
+# Reverse proxy for a LAN or staging host that has no public DNS name (for example https://192.168.95.130).
+# Caddy issues a certificate from its own local CA ("tls internal"); every browser must trust that CA once
+# (docs/DEPLOY_NOW.md, step 4). For a real domain use: <your.domain> { encode zstd gzip ... } without "tls internal"
+# and Caddy gets a public certificate automatically.
+{
+	# Do not try to install the CA into a container's trust store.
+	skip_install_trust
+}
+
+https://{$FSB_PUBLIC_HOST} {
+	tls internal
+	encode zstd gzip
+
+	# The API (NestJS, port 3001 on localhost) lives under /api; everything else is the web app (Next.js, port 3000).
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	header -Server
+}

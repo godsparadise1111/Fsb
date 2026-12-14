@@ -1,0 +1,21 @@
+# TLS reverse proxy in front of F-S. Host networking lets it reach the services that Compose publishes only on 127.0.0.1.
+#   docker compose -p fsb-proxy --env-file .env -f ops/caddy/compose.caddy.yaml up -d
+# Ports 80 and 443 of the host must be free. Requires FSB_PUBLIC_HOST in .env (the IP or DNS name users type).
+name: fsb-proxy
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      FSB_PUBLIC_HOST: ${FSB_PUBLIC_HOST:?Set FSB_PUBLIC_HOST in .env (for example 192.168.95.130)}
+    volumes:
+      - ./Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  caddy_data:
+  caddy_config:

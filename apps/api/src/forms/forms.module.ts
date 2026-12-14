@@ -10,10 +10,12 @@ import { FileAttachment } from './entities/file-attachment.entity';
 import { FormsController } from './forms.controller';
 import { FormsService } from './forms.service';
 import { FileAttachmentsService } from './file-attachments.service';
+import { PublicFormLinksController, PublicFormsController } from './public-forms.controller';
+import { PublicFormsService } from './public-forms.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Organization, User, ProcessInstance, FormDefinition, FormVersion, FormSubmission, FileAttachment])],
-  controllers: [FormsController],
-  providers: [FormsService, FileAttachmentsService],
+  controllers: [FormsController, PublicFormLinksController, PublicFormsController],
+  providers: [FormsService, FileAttachmentsService, PublicFormsService],
 })
 export class FormsModule {}

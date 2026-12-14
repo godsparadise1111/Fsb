@@ -1,0 +1,10 @@
+[Unit]
+Description=F-S host and service monitor
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=/etc/fsb/ops.env
+ExecStart=/usr/bin/env bash @APP_DIR@/scripts/ops/monitor.sh
+# Exit codes 1 (warning) and 2 (critical) are results, not unit failures.
+SuccessExitStatus=1 2

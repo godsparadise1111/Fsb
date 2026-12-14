@@ -15,9 +15,15 @@ type Task = {
   processInstance: {
     id: string;
     title: string;
+    organizationId: string;
     currentStepIndex: number;
     processVersion: { schema: ProcessSchema };
   };
+};
+type AssignmentOptions = {
+  users: Array<{ id: string; username: string; name?: string; firstName?: string; lastName?: string }>;
+  positions: Array<{ id: string; title: string; code: string; unitName: string }>;
+  units: Array<{ id: string; name: string; code: string }>;
 };
 type ProcessItem = {
   id: string;
@@ -50,9 +56,11 @@ export default function TasksPage() {
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
   const [reassignTask, setReassignTask] = useState('');
-  const [reassignUsers, setReassignUsers] = useState('');
-  const [reassignPositions, setReassignPositions] = useState('');
-  const [reassignUnits, setReassignUnits] = useState('');
+  const [reassignUsers, setReassignUsers] = useState<string[]>([]);
+  const [reassignPositions, setReassignPositions] = useState<string[]>([]);
+  const [reassignUnits, setReassignUnits] = useState<string[]>([]);
+  const [assignmentOptions, setAssignmentOptions] = useState<AssignmentOptions | null>(null);
+  const [assignmentOptionsLoading, setAssignmentOptionsLoading] = useState(false);
   const [reassignReason, setReassignReason] = useState('');
 
   const headers = useCallback(() => ({
@@ -152,13 +160,39 @@ export default function TasksPage() {
     }
   }
 
+  async function openReassign(task: Task) {
+    const organizationId = task.processInstance?.organizationId;
+    if (!organizationId) {
+      setError('شناسه سازمان فرایند در اطلاعات کارتابل موجود نیست');
+      return;
+    }
+    setAssignmentOptionsLoading(true);
+    setError('');
+    try {
+      const response = await fetch(API + '/organizations/' + organizationId + '/assignment-options', {
+        headers: headers(), cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.message || 'دریافت فهرست مقصدهای مجاز ناموفق بود');
+      setAssignmentOptions(data as AssignmentOptions);
+      setReassignTask(task.id);
+      setReassignUsers([]);
+      setReassignPositions([]);
+      setReassignUnits([]);
+      setReassignReason('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطا در دریافت مقصدهای ارجاع');
+    } finally {
+      setAssignmentOptionsLoading(false);
+    }
+  }
+
   async function reassign(taskId: string) {
-    const parseIds = (value: string) => value.split(/[،,\s]+/).map(item => item.trim()).filter(Boolean);
-    const assigneeUserIds = parseIds(reassignUsers);
-    const assigneePositionIds = parseIds(reassignPositions);
-    const assigneeUnitIds = parseIds(reassignUnits);
+    const assigneeUserIds = reassignUsers;
+    const assigneePositionIds = reassignPositions;
+    const assigneeUnitIds = reassignUnits;
     if (!assigneeUserIds.length && !assigneePositionIds.length && !assigneeUnitIds.length) {
-      setError('حداقل یک کاربر، سمت یا واحد برای ارجاع انتخاب/وارد کنید');
+      setError('حداقل یک کاربر، سمت یا واحد را از فهرست انتخاب کنید');
       return;
     }
     if (reassignReason.trim().length < 3) {
@@ -181,9 +215,9 @@ export default function TasksPage() {
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.message || 'ارجاع مجدد وظیفه ناموفق بود');
       setReassignTask('');
-      setReassignUsers('');
-      setReassignPositions('');
-      setReassignUnits('');
+      setReassignUsers([]);
+      setReassignPositions([]);
+      setReassignUnits([]);
       setReassignReason('');
       await Promise.all([loadInbox(), loadOutbox()]);
       if (detail) await openProcess(detail.id);
@@ -255,29 +289,35 @@ export default function TasksPage() {
                     setTarget(String(targets[targets.length - 1]));
                     setReason('');
                   }}>بازگشت به مرحله قبل</button>}
-                  <button disabled={busy} style={buttonStyle} onClick={() => {
-                    setReassignTask(reassignTask === task.id ? '' : task.id);
-                    setReassignUsers(''); setReassignPositions(''); setReassignUnits(''); setReassignReason('');
-                  }}>ارجاع مجدد</button>
+                  <button disabled={busy || assignmentOptionsLoading} style={buttonStyle} onClick={() => void openReassign(task)}>ارجاع مجدد</button>
                   <button disabled={detailLoading} style={buttonStyle} onClick={() => { setActiveTab('outbox'); void openProcess(task.processInstance.id); }}>مشاهده گردش و تاریخچه</button>
                 </div>
                 {reassignTask === task.id && (
                   <div style={{ marginTop: 14, padding: 14, background: '#f7f8fa', borderRadius: 10, display: 'grid', gap: 10 }}>
-                    <p style={{ margin: 0 }}>شناسه‌ها را از ساختار سازمانی وارد کنید؛ می‌توانید یک یا چند نوع مقصد را هم‌زمان مشخص کنید.</p>
-                    <label>شناسه کاربران (با ویرگول جدا کنید)
-                      <input value={reassignUsers} onChange={event => setReassignUsers(event.target.value)} placeholder="UUID کاربر" />
-                    </label>
-                    <label>شناسه سمت‌ها (با ویرگول جدا کنید)
-                      <input value={reassignPositions} onChange={event => setReassignPositions(event.target.value)} placeholder="UUID سمت سازمانی" />
-                    </label>
-                    <label>شناسه واحدها (با ویرگول جدا کنید)
-                      <input value={reassignUnits} onChange={event => setReassignUnits(event.target.value)} placeholder="UUID واحد سازمانی" />
-                    </label>
+                    <p style={{ margin: 0 }}>مقصدها فقط از کاربران، سمت‌ها و واحدهای فعال همین سازمان نمایش داده می‌شوند. برای انتخاب چند مورد، از کلید Ctrl استفاده کنید.</p>
+                    {assignmentOptionsLoading && <p>در حال دریافت فهرست سازمانی…</p>}
+                    {assignmentOptions && <>
+                      <label>کاربران مجاز
+                        <select multiple size={5} value={reassignUsers} onChange={event => setReassignUsers(Array.from(event.target.selectedOptions, option => option.value))} style={{ width: '100%', minHeight: 110 }}>
+                          {assignmentOptions.users.map(user => <option key={user.id} value={user.id}>{user.name || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username} · {user.username}</option>)}
+                        </select>
+                      </label>
+                      <label>سمت‌های فعال
+                        <select multiple size={5} value={reassignPositions} onChange={event => setReassignPositions(Array.from(event.target.selectedOptions, option => option.value))} style={{ width: '100%', minHeight: 110 }}>
+                          {assignmentOptions.positions.map(position => <option key={position.id} value={position.id}>{position.title} · {position.unitName} ({position.code})</option>)}
+                        </select>
+                      </label>
+                      <label>واحدهای فعال
+                        <select multiple size={5} value={reassignUnits} onChange={event => setReassignUnits(Array.from(event.target.selectedOptions, option => option.value))} style={{ width: '100%', minHeight: 110 }}>
+                          {assignmentOptions.units.map(unit => <option key={unit.id} value={unit.id}>{unit.name} ({unit.code})</option>)}
+                        </select>
+                      </label>
+                    </>}
                     <label>دلیل ارجاع
                       <textarea value={reassignReason} onChange={event => setReassignReason(event.target.value)} rows={2} maxLength={1000} placeholder="دلیل ارجاع را بنویسید" />
                     </label>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button disabled={busy || reassignReason.trim().length < 3} style={buttonStyle} onClick={() => void reassign(task.id)}>ثبت ارجاع</button>
+                      <button disabled={busy || !assignmentOptions || (!reassignUsers.length && !reassignPositions.length && !reassignUnits.length) || reassignReason.trim().length < 3} style={buttonStyle} onClick={() => void reassign(task.id)}>ثبت ارجاع</button>
                       <button disabled={busy} style={buttonStyle} onClick={() => setReassignTask('')}>انصراف</button>
                     </div>
                   </div>
