@@ -49,24 +49,29 @@ export class AuthService {
   async bootstrap(dto: CreateUserDto, suppliedToken?: string) {
     const expected = process.env.BOOTSTRAP_TOKEN ?? '';
     if (!expected || !suppliedToken || expected.length !== suppliedToken.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(suppliedToken))) throw new ForbiddenException('Invalid bootstrap token');
-    if (await this.users.count() !== 0) throw new ConflictException('Bootstrap is closed because users already exist');
     const email = dto.email.toLowerCase();
-    if (await this.users.findOne({ where: [{ email }, { username: dto.username }] })) throw new ConflictException('Email or username already exists');
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    const { password, ...profile } = dto;
-    const user = await this.users.save(this.users.create({ ...profile, email, passwordHash, isActive: true }));
-    const permissionRepo = this.users.manager.getRepository(Permission);
-    const roleRepo = this.users.manager.getRepository(Role);
-    const assignmentRepo = this.users.manager.getRepository(UserRole);
-    let rootPermission = await permissionRepo.findOneBy({ code: '*' });
-    if (!rootPermission) rootPermission = await permissionRepo.save(permissionRepo.create({ code: '*', name: 'تمام مجوزها', description: 'مجوز مدیریتی اولیه سامانه' }));
-    let adminRole = await roleRepo.findOne({ where: { code: 'SYSTEM_ADMIN' }, relations: { permissions: true } });
-    if (!adminRole) adminRole = roleRepo.create({ code: 'SYSTEM_ADMIN', name: 'مدیر سامانه', description: 'نقش مدیریتی اولیه', scope: 'PLATFORM', permissions: [rootPermission] });
-    adminRole.scope = 'PLATFORM';
-    if (!adminRole.permissions?.some(permission => permission.id === rootPermission.id)) adminRole.permissions = [...(adminRole.permissions ?? []), rootPermission];
-    adminRole = await roleRepo.save(adminRole);
-    await assignmentRepo.save(assignmentRepo.create({ userId: user.id, roleId: adminRole.id, organizationId: null, isActive: true }));
-    return { id: user.id, username: user.username, email: user.email, firstName: user.firstName, lastName: user.lastName, role: 'SYSTEM_ADMIN' };
+    return this.users.manager.transaction(async manager => {
+      // A transaction-scoped advisory lock makes the empty-database check and first-admin creation atomic.
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('fsb-bootstrap-single-use'))");
+      const userRepo = manager.getRepository(User);
+      if (await userRepo.count() !== 0) throw new ConflictException('Bootstrap is closed because users already exist');
+      if (await userRepo.findOne({ where: [{ email }, { username: dto.username }] })) throw new ConflictException('Email or username already exists');
+      const { password, ...profile } = dto;
+      const user = await userRepo.save(userRepo.create({ ...profile, email, passwordHash, isActive: true }));
+      const permissionRepo = manager.getRepository(Permission);
+      const roleRepo = manager.getRepository(Role);
+      const assignmentRepo = manager.getRepository(UserRole);
+      let rootPermission = await permissionRepo.findOneBy({ code: '*' });
+      if (!rootPermission) rootPermission = await permissionRepo.save(permissionRepo.create({ code: '*', name: 'تمام مجوزها', description: 'مجوز مدیریتی اولیه سامانه' }));
+      let adminRole = await roleRepo.findOne({ where: { code: 'SYSTEM_ADMIN' }, relations: { permissions: true } });
+      if (!adminRole) adminRole = roleRepo.create({ code: 'SYSTEM_ADMIN', name: 'مدیر سامانه', description: 'نقش مدیریتی اولیه', scope: 'PLATFORM', permissions: [rootPermission] });
+      adminRole.scope = 'PLATFORM';
+      if (!adminRole.permissions?.some(permission => permission.id === rootPermission.id)) adminRole.permissions = [...(adminRole.permissions ?? []), rootPermission];
+      adminRole = await roleRepo.save(adminRole);
+      await assignmentRepo.save(assignmentRepo.create({ userId: user.id, roleId: adminRole.id, organizationId: null, isActive: true }));
+      return { id: user.id, username: user.username, email: user.email, firstName: user.firstName, lastName: user.lastName, role: 'SYSTEM_ADMIN' };
+    });
   }
 
   async login(dto: LoginDto, context: RequestContext = {}) {
@@ -213,15 +218,17 @@ export class AuthService {
         [normalized],
       );
       if (!target) return accepted;
-      const [counts] = await this.users.manager.query(
-        `SELECT count(*) FILTER (WHERE "userId" = $1)::int AS "byUser", count(*) FILTER (WHERE "requestedIp" = $2)::int AS "byIp"
-           FROM auth_password_resets WHERE "createdAt" > now() - interval '1 hour'`,
-        [target.id, ip],
-      );
-      if (isResetRequestThrottled({ byUser: counts?.byUser ?? 0, byIp: counts?.byIp ?? 0 })) return accepted;
       const token = generateResetToken();
-      await recordSecurityEvent(this.users.manager, { type: 'PASSWORD_RESET_REQUESTED', userId: target.id, ip, userAgent: context.userAgent });
-      await this.users.manager.transaction(async manager => {
+      const queued = await this.users.manager.transaction(async manager => {
+        // Serialize both per-user and per-IP windows, including requests for different accounts from one address.
+        const lockKeys = [`password-reset-ip:${ip}`, `password-reset-user:${target.id}`].sort();
+        for (const key of lockKeys) await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+        const [counts] = await manager.query(
+          `SELECT count(*) FILTER (WHERE "userId" = $1)::int AS "byUser", count(*) FILTER (WHERE "requestedIp" = $2)::int AS "byIp"
+             FROM auth_password_resets WHERE "createdAt" > now() - interval '1 hour'`,
+          [target.id, ip],
+        );
+        if (isResetRequestThrottled({ byUser: counts?.byUser ?? 0, byIp: counts?.byIp ?? 0 })) return false;
         await manager.query('UPDATE auth_password_resets SET "usedAt" = now() WHERE "userId" = $1 AND "usedAt" IS NULL', [target.id]);
         const [row] = await manager.query(
           `INSERT INTO auth_password_resets ("userId", "tokenHash", "requestedIp", "expiresAt")
@@ -236,7 +243,9 @@ export class AuthService {
           dedupeKey: createHash('sha256').update(`password-reset:${row.id}`).digest('hex'),
           payload: { resetId: row.id, resetPath: `/reset-password?token=${token}` },
         });
+        return true;
       });
+      if (queued) await recordSecurityEvent(this.users.manager, { type: 'PASSWORD_RESET_REQUESTED', userId: target.id, ip, userAgent: context.userAgent });
     } catch (error) {
       // Failures (for example a missing outbox key) must not change the response, or they would reveal account existence.
       this.logger.warn(`Password reset request could not be queued: ${String(error).slice(0, 300)}`);
