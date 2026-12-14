@@ -12,8 +12,8 @@ export class TenantMembership {
   @Column('uuid') userId: string;
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'userId' }) user: User;
-  @Column({ default: true }) isActive: boolean;
-  @Column({ default: false }) isTenantAdmin: boolean;
+@Column({ type: 'boolean', default: true  }) isActive: boolean;
+@Column({ type: 'boolean', default: false  }) isTenantAdmin: boolean;
   @Column({ type: 'timestamptz', nullable: true }) acceptedAt: Date | null;
   @CreateDateColumn() createdAt: Date;
 }
