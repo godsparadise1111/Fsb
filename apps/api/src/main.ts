@@ -2,10 +2,11 @@ import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'crypto';
+import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
 import { TelemetryService } from './health/telemetry.service';
 import {
-  FixedWindowRateLimiter, callerKey, ipKey, parseTrustProxy, positiveInt, rateLimitMiddleware, securityHeadersMiddleware,
+  callerKey, ipKey, parseTrustProxy, positiveInt, sharedRateLimitMiddleware, securityHeadersMiddleware,
 } from './common/http-security';
 
 async function bootstrap() {
@@ -45,13 +46,15 @@ async function bootstrap() {
   app.use(securityHeadersMiddleware({ forceHsts: process.env.FSB_HSTS === 'true' }));
   if (process.env.FSB_RATE_LIMIT_ENABLED !== 'false') {
     // Coarse flood guards. Per-account lockout of failed sign-ins is enforced separately in the database.
-    const general = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_RATE_LIMIT_PER_MINUTE, 600) });
-    const authentication = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_AUTH_RATE_LIMIT_PER_MINUTE, 120) });
+    const dataSource = app.get(DataSource);
+    const windowMs = 60_000;
+    const general = { windowMs, max: positiveInt(process.env.FSB_RATE_LIMIT_PER_MINUTE, 600) };
+    const authentication = { windowMs, max: positiveInt(process.env.FSB_AUTH_RATE_LIMIT_PER_MINUTE, 120) };
     // Anonymous public-form traffic is limited per IP, independently of the general limiter.
-    const publicForms = new FixedWindowRateLimiter({ windowMs: 60_000, max: positiveInt(process.env.FSB_PUBLIC_RATE_LIMIT_PER_MINUTE, 30) });
-    app.use(rateLimitMiddleware(authentication, ipKey, path => path.startsWith('/api/auth/')));
-    app.use(rateLimitMiddleware(publicForms, ipKey, path => path.startsWith('/api/public/')));
-    app.use(rateLimitMiddleware(general, callerKey));
+    const publicForms = { windowMs, max: positiveInt(process.env.FSB_PUBLIC_RATE_LIMIT_PER_MINUTE, 30) };
+    app.use(sharedRateLimitMiddleware(dataSource, ipKey, authentication, path => path.startsWith('/api/auth/')));
+    app.use(sharedRateLimitMiddleware(dataSource, ipKey, publicForms, path => path.startsWith('/api/public/')));
+    app.use(sharedRateLimitMiddleware(dataSource, callerKey, general));
   }
 
   const telemetry = app.get(TelemetryService);
