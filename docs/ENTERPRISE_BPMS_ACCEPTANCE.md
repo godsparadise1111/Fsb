@@ -119,3 +119,6 @@ FSB_MAX_WORKER_RESTARTS=0 bash scripts/ops/worker-stability-check.sh
 5. زمان بازیابی، تعداد رکوردها، صحت فایل‌ها، ledger/checksum و نتیجه آزمون‌های خواندن/نوشتن را ثبت کنید.
 
 این Repository از راه دور به سرور Staging دسترسی ندارد؛ هیچ Migration، Restore، ارسال SMTP یا تست بار واقعی در این تغییرات اجرا نمی‌شود. این‌ها گام‌های پذیرش اپراتور پس از آماده شدن سرور هستند.
+
+
+> CI on the unified integration branch is the authoritative automated verification for this consolidation; Staging acceptance remains a separate operational gate.
