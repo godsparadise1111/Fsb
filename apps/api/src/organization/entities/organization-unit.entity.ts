@@ -8,14 +8,14 @@ export class OrganizationUnit {
   @Column('uuid') organizationId: string;
   @ManyToOne(() => Organization, organization => organization.units, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'organizationId' }) organization: Organization;
-  @Column({ length: 160 }) name: string;
-  @Column({ length: 80 }) code: string;
+@Column({ type: 'varchar', length: 160  }) name: string;
+@Column({ type: 'varchar', length: 80  }) code: string;
   @Column('uuid', { nullable: true }) parentId: string | null;
   @ManyToOne(() => OrganizationUnit, unit => unit.children, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'parentId' }) parent: OrganizationUnit | null;
   @OneToMany(() => OrganizationUnit, unit => unit.parent) children: OrganizationUnit[];
   @OneToMany(() => Position, position => position.unit) positions: Position[];
-  @Column({ default: true }) isActive: boolean;
+@Column({ type: 'boolean', default: true  }) isActive: boolean;
   @CreateDateColumn() createdAt: Date;
   @UpdateDateColumn() updatedAt: Date;
 }
