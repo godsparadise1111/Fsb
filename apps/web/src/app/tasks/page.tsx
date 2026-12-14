@@ -188,12 +188,11 @@ export default function TasksPage() {
   }
 
   async function reassign(taskId: string) {
-    const parseIds = (value: string) => value.split(/[،,\s]+/).map(item => item.trim()).filter(Boolean);
-    const assigneeUserIds = parseIds(reassignUsers);
-    const assigneePositionIds = parseIds(reassignPositions);
-    const assigneeUnitIds = parseIds(reassignUnits);
+    const assigneeUserIds = reassignUsers;
+    const assigneePositionIds = reassignPositions;
+    const assigneeUnitIds = reassignUnits;
     if (!assigneeUserIds.length && !assigneePositionIds.length && !assigneeUnitIds.length) {
-      setError('حداقل یک کاربر، سمت یا واحد برای ارجاع انتخاب/وارد کنید');
+      setError('حداقل یک کاربر، سمت یا واحد را از فهرست انتخاب کنید');
       return;
     }
     if (reassignReason.trim().length < 3) {
