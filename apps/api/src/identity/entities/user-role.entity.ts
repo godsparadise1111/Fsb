@@ -17,6 +17,6 @@ export class UserRole {
   @Column('uuid', { nullable: true }) organizationId: string | null;
   @ManyToOne(() => Organization, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'organizationId' }) organization: Organization | null;
-  @Column({ default: true }) isActive: boolean;
+@Column({ type: 'boolean', default: true  }) isActive: boolean;
   @CreateDateColumn() createdAt: Date;
 }

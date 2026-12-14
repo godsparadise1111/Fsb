@@ -15,7 +15,7 @@ export class UserPosition {
   @JoinColumn({ name: 'positionId' }) position: Position;
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' }) validFrom: Date;
   @Column({ type: 'timestamptz', nullable: true }) validUntil: Date | null;
-  @Column({ default: true }) isPrimary: boolean;
-  @Column({ default: true }) isActive: boolean;
+@Column({ type: 'boolean', default: true  }) isPrimary: boolean;
+@Column({ type: 'boolean', default: true  }) isActive: boolean;
   @CreateDateColumn() createdAt: Date;
 }
