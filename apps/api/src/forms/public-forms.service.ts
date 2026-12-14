@@ -40,7 +40,7 @@ export class PublicFormsService {
            JOIN organizations o ON o.id = fd."organizationId" AND o."isActive" = true
            JOIN tenants t ON t.id = fv."tenantId" AND t.status = 'ACTIVE'
           WHERE fv.id = $1 AND fv."tenantId" = $2
-          FOR SHARE OF fv`,
+          FOR UPDATE OF fv`,
         [versionId, tenantId],
       );
       if (!version) throw new NotFoundException('Form version not found');
@@ -152,15 +152,6 @@ export class PublicFormsService {
     validateFormSubmission(row.schema, data);
 
     const ipHash = hashClientIp(ip, process.env.FSB_PUBLIC_FORM_SALT ?? process.env.JWT_SECRET ?? 'fsb-public-form');
-    if (ipHash) {
-      const [{ recent }] = await this.dataSource.query(
-        `SELECT count(*)::int AS recent FROM form_public_submissions
-          WHERE "linkId" = $1 AND "ipHash" = $2 AND "submittedAt" > now() - interval '1 hour'`,
-        [row.id, ipHash],
-      );
-      if (recent >= publicIpLimitPerHour()) throw new HttpException('Too many responses from this network. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
-    }
-
     await this.dataSource.transaction(async manager => {
       // Lock the link so the response cap and the closing time are enforced exactly under concurrent submissions.
       const [locked] = await manager.query(
@@ -169,6 +160,15 @@ export class PublicFormsService {
         [row.id],
       );
       if (!locked || linkState(locked) !== 'OPEN') throw new GoneException('This form is no longer accepting responses');
+      // The link row lock serializes submissions, so the per-IP hourly cap is race-safe across API instances.
+      if (ipHash) {
+        const [{ recent }] = await manager.query(
+          `SELECT count(*)::int AS recent FROM form_public_submissions
+            WHERE "linkId" = $1 AND "ipHash" = $2 AND "submittedAt" > now() - interval '1 hour'`,
+          [row.id, ipHash],
+        );
+        if (recent >= publicIpLimitPerHour()) throw new HttpException('Too many responses from this network. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
+      }
       await manager.query('UPDATE form_public_links SET "submissionCount" = "submissionCount" + 1 WHERE id = $1', [row.id]);
       await manager.query(
         `INSERT INTO form_public_submissions ("linkId","tenantId","formVersionId",data,"ipHash") VALUES ($1,$2,$3,$4::jsonb,$5)`,
