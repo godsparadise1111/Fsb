@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FixedWindowRateLimiter, callerKey, parseTrustProxy, positiveInt, rateLimitMiddleware, securityHeadersMiddleware } from './http-security';
+import { FixedWindowRateLimiter, callerKey, parseTrustProxy, positiveInt, rateLimitMiddleware, sharedRateLimitMiddleware, securityHeadersMiddleware } from './http-security';
 
 test('limiter allows up to max then blocks, then resets after the window', () => {
   let now = 1_000;
@@ -42,6 +42,26 @@ test('middleware answers 429 with Retry-After and skips health probes', () => {
   middleware({ path: '/api/health/ready', headers: {} }, response, () => { nexts += 1; });
   middleware({ path: '/api/health/ready', headers: {} }, response, () => { nexts += 1; });
   assert.equal(nexts, 3);
+});
+
+test('shared limiter uses the database bucket and blocks after the configured limit', async () => {
+  let count = 0;
+  let nexts = 0;
+  let status = 0;
+  const headers: Record<string, string> = {};
+  const store = { query: async () => [{ hit_count: ++count, retry_after_seconds: 17 }] };
+  const middleware = sharedRateLimitMiddleware(store, () => 'hashed-caller', { windowMs: 60_000, max: 1 });
+  const response = {
+    setHeader: (name: string, value: string) => { headers[name] = value; },
+    status(code: number) { status = code; return this; },
+    json() {},
+  };
+  const request = { path: '/api/tasks/my', headers: {} };
+  await middleware(request, response, () => { nexts += 1; });
+  await middleware(request, response, () => { nexts += 1; });
+  assert.equal(nexts, 1);
+  assert.equal(status, 429);
+  assert.equal(headers['Retry-After'], '17');
 });
 
 test('security headers: no-store, CSP, and HSTS only on secure requests', () => {
