@@ -21,7 +21,12 @@ export class OrganizationController {
   @Get() list(@CurrentUser() user: AuthenticatedUser) { return this.service.listOrganizations(user.tenantId); }
   @RequirePermissions('organization.read')
   @Get('accessible') accessible(@CurrentUser() user: AuthenticatedUser) { return this.service.listAccessibleOrganizations(user.sub, user.tenantId); }
-  @RequirePermissions('organization.manage')
+  @RequirePermissions('organization.read')
+  @Get(':organizationId/assignment-options')
+  assignmentOptions(@Param('organizationId', new ParseUUIDPipe()) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.listAssignmentOptions(id, user.tenantId);
+  }
+    @RequirePermissions('organization.manage')
   @Post('units') createUnit(@Body() dto: CreateUnitDto, @CurrentUser() user: AuthenticatedUser) { return this.service.createUnit(dto, user.tenantId, user.sub); }
   @RequirePermissions('organization.read')
   @Get(':organizationId/units') units(@Param('organizationId', new ParseUUIDPipe()) id: string, @CurrentUser() user: AuthenticatedUser) { return this.service.listUnits(id, user.tenantId); }
