@@ -49,10 +49,10 @@ export function callerKey(request: Req): string {
   if (typeof authorization === 'string' && authorization.startsWith('Bearer ') && authorization.length > 20) return 'u:' + sha(authorization);
   const apiKey = request.headers['x-fsb-api-key'];
   if (typeof apiKey === 'string' && apiKey.length > 8) return 'k:' + sha(apiKey);
-  return 'ip:' + (request.ip ?? 'unknown');
+  return 'ip:' + sha(request.ip ?? 'unknown');
 }
 
-export function ipKey(request: Req): string { return 'ip:' + (request.ip ?? 'unknown'); }
+export function ipKey(request: Req): string { return 'ip:' + sha(request.ip ?? 'unknown'); }
 
 const EXEMPT_PREFIXES = ['/api/health', '/api/metrics'];
 
@@ -82,6 +82,51 @@ export function securityHeadersMiddleware(options: { forceHsts?: boolean } = {})
     response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
     if (options.forceHsts || request.secure === true) response.setHeader('Strict-Transport-Security', 'max-age=15552000');
     next();
+  };
+}
+
+/** PostgreSQL-backed fixed-window limiter shared by every API replica. */
+export function sharedRateLimitMiddleware(
+  store: { query(sql: string, params?: unknown[]): Promise<any[]> },
+  key: (request: Req) => string,
+  options: { windowMs: number; max: number },
+  applies: (path: string) => boolean = () => true,
+) {
+  return async (request: Req, response: Res, next: Next) => {
+    const path = String(request.path ?? request.url ?? '').split('?')[0];
+    if (EXEMPT_PREFIXES.some(prefix => path.startsWith(prefix)) || !applies(path)) return next();
+    try {
+      const [bucket] = await store.query(
+        `WITH current_window AS (
+           SELECT (floor(extract(epoch FROM clock_timestamp()) * 1000 / $2::bigint)::bigint * $2::bigint) AS start_ms
+         )
+         INSERT INTO fsb_http_rate_limit_buckets (bucket_key, window_start_ms, hit_count, expires_at)
+         SELECT $1, start_ms, 1, to_timestamp((start_ms + $2::bigint) / 1000.0) FROM current_window
+         ON CONFLICT (bucket_key, window_start_ms)
+         DO UPDATE SET hit_count = fsb_http_rate_limit_buckets.hit_count + 1
+         RETURNING hit_count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (expires_at - clock_timestamp()))))::int AS retry_after_seconds`,
+        [key(request), options.windowMs],
+      );
+      const count = Number(bucket?.hit_count ?? 0);
+      const retryAfter = Number(bucket?.retry_after_seconds ?? 1);
+      response.setHeader('X-RateLimit-Remaining', String(Math.max(0, options.max - count)));
+      if (count > options.max) {
+        response.setHeader('Retry-After', String(retryAfter));
+        response.status(429).json({ statusCode: 429, message: 'Too many requests. Try again later.' });
+        return;
+      }
+      if (Math.random() < 0.005) {
+        void store.query(
+          `DELETE FROM fsb_http_rate_limit_buckets WHERE ctid IN (
+             SELECT ctid FROM fsb_http_rate_limit_buckets WHERE expires_at < now() - interval '1 day' LIMIT 500
+           )`,
+        ).catch(() => undefined);
+      }
+      next();
+    } catch {
+      // Fail closed: a database failure must not silently disable the shared abuse controls.
+      response.status(503).json({ statusCode: 503, message: 'Request protection is temporarily unavailable.' });
+    }
   };
 }
 
