@@ -17,6 +17,19 @@ test('metadata drops secret-looking keys, truncates long strings and caps key co
   assert.equal(Object.keys(sanitizeMetadata(Object.fromEntries(Array.from({ length: 50 }, (_, i) => ['k' + i, i])))!).length, 20);
 });
 
+test('metadata sanitization is recursive, bounded and removes nested secret keys', () => {
+  const clean = sanitizeMetadata({
+    actor: { name: 'Admin', password: 'nested-secret', profile: { apiKey: 'hidden', department: 'Finance' } },
+    events: [{ action: 'LOGIN', refreshToken: 'hidden', details: { cookie: 'hidden', ok: true } }],
+  })!;
+  assert.deepEqual(clean, {
+    actor: { name: 'Admin', profile: { department: 'Finance' } },
+    events: [{ action: 'LOGIN', details: { ok: true } }],
+  });
+  const huge = sanitizeMetadata({ data: 'x'.repeat(10000), nested: { values: Array.from({ length: 500 }, (_, i) => i) } })!;
+  assert.ok(JSON.stringify(huge).length <= 3600);
+});
+
 test('recording never throws and never stores the raw identity', async () => {
   const calls: unknown[][] = [];
   await recordSecurityEvent({ query: async (_sql, params) => { calls.push(params ?? []); } }, { type: 'LOGIN_FAILED', identity: 'secret-typed-text', ip: '1.2.3.4' });
