@@ -12,7 +12,7 @@ export class WorkflowActionLog {
   @Column('uuid') userId: string;
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'userId' }) user: User;
-  @Column({ length: 30 }) action: string;
+@Column({ type: 'varchar', length: 30  }) action: string;
   @Column({ type: 'text', nullable: true }) comment: string | null;
   @Column({ type: 'integer', nullable: true }) returnToStepIndex: number | null;
   @CreateDateColumn() createdAt: Date;

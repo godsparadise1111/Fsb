@@ -8,8 +8,8 @@ export class TenantAuditLog {
   @Column('uuid') tenantId: string;
   @Column('uuid') actorUserId: string;
   @Column('uuid', { nullable: true }) targetUserId: string | null;
-  @Column({ length: 80 }) action: string;
-  @Column({ length: 80 }) resourceType: string;
+@Column({ type: 'varchar', length: 80  }) action: string;
+@Column({ type: 'varchar', length: 80  }) resourceType: string;
   @Column('uuid', { nullable: true }) resourceId: string | null;
   @Column({ type: 'jsonb', nullable: true }) metadata: Record<string, unknown> | null;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;

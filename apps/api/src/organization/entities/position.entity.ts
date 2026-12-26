@@ -6,9 +6,9 @@ export class Position {
   @Column('uuid') organizationUnitId: string;
   @ManyToOne(() => OrganizationUnit, unit => unit.positions, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'organizationUnitId' }) unit: OrganizationUnit;
-  @Column({ length: 160 }) title: string;
-  @Column({ length: 80 }) code: string;
-  @Column({ default: true }) isActive: boolean;
+  @Column({ type: 'varchar', length: 160 }) title: string;
+  @Column({ type: 'varchar', length: 80 }) code: string;
+  @Column({ type: 'boolean', default: true }) isActive: boolean;
   @CreateDateColumn() createdAt: Date;
   @UpdateDateColumn() updatedAt: Date;
 }

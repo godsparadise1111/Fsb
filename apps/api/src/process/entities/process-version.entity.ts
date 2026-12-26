@@ -9,8 +9,8 @@ export class ProcessVersion {
   @Column('uuid') definitionId: string;
   @ManyToOne(() => ProcessDefinition, definition => definition.versions, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'definitionId' }) definition: ProcessDefinition;
-  @Column() versionNumber: number;
-  @Column({ default: 'DRAFT', length: 20 }) status: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+  @Column({ type: 'integer' }) versionNumber: number;
+@Column({ type: 'varchar', default: 'DRAFT', length: 20  }) status: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
   @Column({ type: 'jsonb', default: () => "'{}'::jsonb" }) schema: Record<string, unknown>;
   @Column({ type: 'text', nullable: true }) changeNote: string | null;
   @Column({ type: 'timestamptz', nullable: true }) publishedAt: Date | null;

@@ -10,10 +10,10 @@ export class ProcessDefinition {
   @Column('uuid') organizationId: string;
   @ManyToOne(() => Organization, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'organizationId' }) organization: Organization;
-  @Column({ length: 120 }) code: string;
-  @Column({ length: 200 }) name: string;
+@Column({ type: 'varchar', length: 120  }) code: string;
+@Column({ type: 'varchar', length: 200  }) name: string;
   @Column({ type: 'text', nullable: true }) description: string | null;
-  @Column({ default: 'DRAFT', length: 20 }) status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+@Column({ type: 'varchar', default: 'DRAFT', length: 20  }) status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   @OneToMany(() => ProcessVersion, version => version.definition) versions: ProcessVersion[];
   @CreateDateColumn() createdAt: Date;
   @UpdateDateColumn() updatedAt: Date;

@@ -12,10 +12,10 @@ export class FileAttachment {
   @Column('uuid') uploadedByUserId: string;
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'uploadedByUserId' }) uploadedBy: User;
-  @Column({ length: 255 }) originalName: string;
-  @Column({ length: 80, unique: true }) storageKey: string;
-  @Column({ length: 100 }) mimeType: string;
+@Column({ type: 'varchar', length: 255  }) originalName: string;
+@Column({ type: 'varchar', length: 80, unique: true  }) storageKey: string;
+@Column({ type: 'varchar', length: 100  }) mimeType: string;
   @Column('bigint') size: string;
-  @Column({ length: 64 }) sha256: string;
+@Column({ type: 'varchar', length: 64  }) sha256: string;
   @CreateDateColumn() createdAt: Date;
 }

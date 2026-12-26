@@ -9,9 +9,9 @@ export type TenantPlan = 'CORE' | 'PROFESSIONAL' | 'ENTERPRISE';
 @Index('UQ_tenants_code', ['code'], { unique: true })
 export class Tenant {
   @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ length: 160 }) name: string;
-  @Column({ length: 80 }) slug: string;
-  @Column({ length: 40 }) code: string;
+@Column({ type: 'varchar', length: 160  }) name: string;
+@Column({ type: 'varchar', length: 80  }) slug: string;
+@Column({ type: 'varchar', length: 40  }) code: string;
   @Column({ type: 'varchar', length: 20, default: 'PENDING' }) status: TenantStatus;
   @Column({ type: 'varchar', length: 24, default: 'CORE' }) plan: TenantPlan;
   @Column({ type: 'timestamptz', nullable: true }) trialEndsAt: Date | null;

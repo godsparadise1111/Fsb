@@ -10,12 +10,12 @@ export class TenantInvitation {
   @Column('uuid') tenantId: string;
   @ManyToOne(() => Tenant, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'tenantId' }) tenant: Tenant;
-  @Column({ length: 190 }) email: string;
-  @Column({ length: 64, select: false }) tokenHash: string;
+@Column({ type: 'varchar', length: 190  }) email: string;
+@Column({ type: 'varchar', length: 64, select: false  }) tokenHash: string;
   @Column('uuid') invitedByUserId: string;
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'invitedByUserId' }) invitedBy: User;
-  @Column({ default: false }) isTenantAdmin: boolean;
+@Column({ type: 'boolean', default: false  }) isTenantAdmin: boolean;
   @Column({ type: 'timestamptz' }) expiresAt: Date;
   @Column({ type: 'timestamptz', nullable: true }) acceptedAt: Date | null;
   @Column({ type: 'timestamptz', nullable: true }) revokedAt: Date | null;
