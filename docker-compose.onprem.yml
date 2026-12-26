@@ -1,3 +1,15 @@
+# Worker liveness requires a recent successful PostgreSQL heartbeat.
+x-worker-healthcheck: &worker-healthcheck
+  test:
+    - CMD
+    - node
+    - -e
+    - "try{const s=require('fs').statSync('/tmp/fsb-worker-heartbeat');process.exit(Date.now()-s.mtimeMs<60000?0:1)}catch(e){process.exit(1)}"
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 90s
+
 services:
   postgres:
     logging:
@@ -116,6 +128,8 @@ services:
       FSB_NOTIFICATION_WORKER_ENABLED: "true"
       FSB_WORKFLOW_AUTOMATION_ENABLED: "true"
       FSB_WORKFLOW_POLL_MS: ${FSB_WORKFLOW_POLL_MS:-30000}
+      FSB_WORKFLOW_RECOVERY_ENABLED: "true"
+      FSB_WORKFLOW_RECOVERY_POLL_MS: ${FSB_WORKFLOW_RECOVERY_POLL_MS:-60000}
       FSB_NOTIFICATION_POLL_MS: ${FSB_NOTIFICATION_POLL_MS:-5000}
       FSB_PUBLIC_APP_URL: ${FSB_PUBLIC_APP_URL:?Set public app URL}
       FSB_SMTP_HOST: ${FSB_SMTP_HOST:?Set SMTP host}
@@ -124,6 +138,7 @@ services:
       FSB_SMTP_USER: ${FSB_SMTP_USER:-}
       FSB_SMTP_PASS: ${FSB_SMTP_PASS:-}
       FSB_EMAIL_FROM: ${FSB_EMAIL_FROM:?Set sender email}
+    healthcheck: *worker-healthcheck
     networks: [fsb_internal]
 volumes:
   postgres_data:

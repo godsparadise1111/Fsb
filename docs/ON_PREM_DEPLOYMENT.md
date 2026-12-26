@@ -35,7 +35,7 @@ PostgreSQL فقط در شبکه داخلی Compose قرار دارد و پورت
 اسکریپت فقط فایل‌های SQL ثبت‌نشده را اجرا می‌کند. اگر checksum یک فایل قبلاً اعمال‌شده تغییر کرده باشد، اجرا متوقف می‌شود. فایل migration اعمال‌شده را ویرایش نکنید؛ اصلاحات بعدی باید migration جدید باشند. migrationهای قدیمی ممکن است به نگاشت دستی Tenantهای legacy نیاز داشته باشند؛ در صورت خطا، اجرای اجباری یا حذف ledger ممنوع است.
 
 ## محدودیت‌ها
-- worker با profile به نام workers اجرا می‌شود و SMTP و کلید رمزگذاری Outbox لازم دارد.
+- worker با profile به نام `workers` اجرا می‌شود؛ نصب‌کننده این profile را فعال می‌کند. این worker اعلان‌ها، اتوماسیون SLA و بازیابی محافظه‌کارانه Workflow را اجرا می‌کند. بازیابی با `FSB_WORKFLOW_RECOVERY_ENABLED=true` و فاصله پیش‌فرض ۶۰ ثانیه فعال است؛ برای تنظیم آن از `FSB_WORKFLOW_RECOVERY_POLL_MS` استفاده کنید. healthcheck worker فقط پس از heartbeat موفق PostgreSQL سبز می‌شود. SMTP و کلید رمزگذاری Outbox برای worker لازم هستند.
 - volumeهای postgres_data و private_files باید در سیاست backup میزبان لحاظ شوند.
 - readiness دیتابیس، access log ساخت‌یافته با request ID، متریک‌های پایه Prometheus و rotation لاگ Docker پیاده‌سازی شده‌اند؛ tracing توزیع‌شده، مانیتورینگ منابع میزبان/دیتابیس، هشدار بیرونی و آزمون restore کامل هنوز نیازمند تکمیل‌اند.
 - endpoint متریک `GET /api/health/metrics` با `Authorization: Bearer FSB_METRICS_TOKEN` محافظت می‌شود؛ متریک‌ها در حافظه process هستند و باید توسط Prometheus بیرونی scrape شوند.

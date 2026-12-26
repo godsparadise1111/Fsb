@@ -211,3 +211,27 @@ test('a rejection never counts as approval for either assignment policy', () => 
     { status: 'APPROVED' }, { status: 'REJECTED' },
   ]), false);
 });
+
+test('transition conditions do not treat inherited Object prototype members as form fields', () => {
+  const schema = { transitions: [
+    { fromStepIndex: 0, action: 'APPROVED', toStepIndex: 1, when: { field: 'toString', operator: 'exists' } },
+  ] };
+  assert.throws(() => resolve(schema, 0, 'APPROVED', null, true, {}), BadRequestException);
+});
+
+test('nested transition paths only resolve own properties at every level', () => {
+  const inheritedDepartment = Object.create({ code: 'FIN' }) as Record<string, unknown>;
+  const data = { department: inheritedDepartment };
+  const schema = { transitions: [
+    { fromStepIndex: 0, action: 'APPROVED', toStepIndex: 1, when: { field: 'department.code', operator: 'eq', value: 'FIN' } },
+  ] };
+  assert.throws(() => resolve(schema, 0, 'APPROVED', null, true, data), BadRequestException);
+});
+
+test('nested transition paths continue to resolve explicitly submitted own properties', () => {
+  const schema = { transitions: [
+    { fromStepIndex: 0, action: 'APPROVED', toStepIndex: 1, when: { field: 'department.code', operator: 'eq', value: 'FIN' } },
+  ] };
+  assert.equal(resolve(schema, 0, 'APPROVED', null, true, { department: { code: 'FIN' } }), 1);
+});
+

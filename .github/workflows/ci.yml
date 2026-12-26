@@ -74,11 +74,23 @@ jobs:
               test "$(psql -h 127.0.0.1 -U postgres -d fsb_ci_restore -Atqc "SELECT to_regclass(\$\$public.tenant_api_credentials\$\$) IS NOT NULL")" = "t"
               echo "Isolated database restore verified: $restored_count migration ledger rows"
             '
+      - name: Verify PostgreSQL workflow transaction concurrency
+        env:
+          DATABASE_URL: postgresql://postgres:fsb-ci-password@127.0.0.1:5432/fsb_ci
+          FSB_WORKFLOW_CONCURRENCY_TESTS: "true"
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e FSB_WORKFLOW_CONCURRENCY_TESTS="$FSB_WORKFLOW_CONCURRENCY_TESTS" \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            postgres:16 bash scripts/ops/verify-workflow-concurrency.sh
       - name: Validate operations shell scripts
         run: for script in scripts/ops/*.sh; do bash -n "$script"; done; bash -n scripts/staging-enterprise-acceptance.sh; bash -n scripts/staging-workflow-idempotency.sh
-      - name: Validate production Compose configuration
+      - name: Validate production and On-Prem Compose configuration
         run: |
           cp .env.example .env
           docker compose --env-file .env -f compose.production.yaml config --quiet
+          FSB_METRICS_TOKEN=ci-metrics-token FSB_OUTBOX_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef FSB_SMTP_HOST=localhost FSB_EMAIL_FROM=ci@example.test docker compose --env-file .env -f docker-compose.onprem.yml config --quiet
       - name: Build production API and Web images
         run: docker compose --env-file .env -f compose.production.yaml build api web
