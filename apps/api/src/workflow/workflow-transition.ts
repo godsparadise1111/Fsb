@@ -11,10 +11,11 @@ function readPath(data: Record<string, unknown>, path: string): unknown {
   if (segments.some(key => ['__proto__', 'prototype', 'constructor'].includes(key))) {
     throw new ConflictException('Transition condition field path contains a reserved segment');
   }
-  return segments.reduce<unknown>((value, key) =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)[key]
-      : undefined, data);
+  return segments.reduce<unknown>((value, key) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    if (!Object.prototype.hasOwnProperty.call(value, key)) return undefined;
+    return (value as Record<string, unknown>)[key];
+  }, data);
 }
 
 function evaluateCondition(raw: unknown, data: Record<string, unknown>): boolean {
